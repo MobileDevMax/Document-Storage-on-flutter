@@ -1,0 +1,173 @@
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() => runApp(DocumentStorageApp());
+
+class DocumentStorageApp extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Document Storage',
+      theme: ThemeData(
+        primarySwatch: Colors.blue,
+      ),
+      home: DocumentHomePage(),
+    );
+  }
+}
+
+class Document {
+  String type;
+  String number;
+  String issuedBy;
+  String dateOfIssue;
+
+  Document({
+    required this.type,
+    required this.number,
+    required this.issuedBy,
+    required this.dateOfIssue,
+  });
+
+  Map<String, String> toJson() => {
+        'type': type,
+        'number': number,
+        'issuedBy': issuedBy,
+        'dateOfIssue': dateOfIssue,
+      };
+
+  factory Document.fromJson(Map<String, String> json) => Document(
+        type: json['type'] ?? '',
+        number: json['number'] ?? '',
+        issuedBy: json['issuedBy'] ?? '',
+        dateOfIssue: json['dateOfIssue'] ?? '',
+      );
+}
+
+class DocumentHomePage extends StatefulWidget {
+  @override
+  _DocumentHomePageState createState() => _DocumentHomePageState();
+}
+
+class _DocumentHomePageState extends State<DocumentHomePage> {
+  List<Document> documents = [];
+
+  @override
+  void initState() {
+    super.initState();
+    loadDocuments();
+  }
+
+  Future<void> loadDocuments() async {
+    final prefs = await SharedPreferences.getInstance();
+    final loadedDocs = prefs.getStringList('documents') ?? [];
+
+    setState(() {
+      documents = loadedDocs
+          .map((docString) => Document.fromJson(Map<String, String>.from(
+              (docString != null && JSONDecode(docString) is Map)
+                  ? JSONDecode(docString)
+                  : {})))
+          .toList();
+    });
+  }
+
+  Future<void> saveDocuments() async {
+    final prefs = await SharedPreferences.getInstance();
+    final stringList = documents
+        .map((doc) => JSONEncode(doc.toJson()))
+        .toList();
+
+    await prefs.setStringList('documents', stringList);
+  }
+
+  void addDocument(Document doc) {
+    setState(() {
+      documents.add(doc);
+    });
+    saveDocuments();
+  }
+
+  Future<void> showAddDocumentDialog() async {
+    final _typeController = TextEditingController();
+    final _numberController = TextEditingController();
+    final _issuedByController = TextEditingController();
+    final _dateOfIssueController = TextEditingController();
+
+    await showDialog(
+        context: context,
+        builder: (context) {
+          return AlertDialog(
+            title: Text('Add New Document'),
+            content: SingleChildScrollView(
+              child: Column(
+                children: [
+                  TextField(
+                    controller: _typeController,
+                    decoration: InputDecoration(labelText: 'Document Type'),
+                  ),
+                  TextField(
+                    controller: _numberController,
+                    decoration: InputDecoration(labelText: 'Number'),
+                  ),
+                  TextField(
+                    controller: _issuedByController,
+                    decoration: InputDecoration(labelText: 'Issued By'),
+                  ),
+                  TextField(
+                    controller: _dateOfIssueController,
+                    decoration: InputDecoration(labelText: 'Date of Issue'),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text('Cancel'),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  final newDoc = Document(
+                    type: _typeController.text,
+                    number: _numberController.text,
+                    issuedBy: _issuedByController.text,
+                    dateOfIssue: _dateOfIssueController.text,
+                  );
+                  addDocument(newDoc);
+                  Navigator.pop(context);
+                },
+                child: Text('Add'),
+              ),
+            ],
+          );
+        });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Passport & Documents'),
+      ),
+      body: ListView.builder(
+        itemCount: documents.length,
+        itemBuilder: (context, index) {
+          final doc = documents[index];
+          return Card(
+            margin: EdgeInsets.all(8.0),
+            child: ListTile(
+              title: Text('${doc.type} - ${doc.number}'),
+              subtitle: Text('Issued by: ${doc.issuedBy}\nDate: ${doc.dateOfIssue}'),
+            ),
+          );
+        },
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: showAddDocumentDialog,
+        child: Icon(Icons.add),
+        tooltip: 'Add Document',
+      ),
+    );
+  }
+}
